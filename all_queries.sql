@@ -161,3 +161,57 @@ SELECT
 FROM classified_orders
 GROUP BY order_month, customer_type
 ORDER BY order_month, customer_type;
+
+-- Query 09
+-- Question: Management wants to figure out which products are frequently
+-- purchased together in the same order so they can design product bundles.
+-- Can you write a query using a self-join on the orderdetails table to find
+-- pairs of different products (productCode) that appear in the exact same
+-- orderNumber, along with how many times each pair was bought together?
+-- Each pair should appear only once, and a product should not be paired
+-- with itself.
+SELECT
+    od1.productCode AS product_A,
+    od2.productCode AS product_B,
+    COUNT(*) AS product_bought_together
+FROM orderdetails od1
+JOIN orderdetails od2
+    ON od1.orderNumber = od2.orderNumber
+    AND od1.productCode < od2.productCode
+GROUP BY od1.productCode, od2.productCode
+ORDER BY product_bought_together DESC;
+
+-- Query 10
+-- Question: The HR team wants a clear report showing every employee
+-- alongside their direct manager's name. In the classicmodels database,
+-- the employees table has a reportsTo column containing the employeeNumber
+-- of that person's manager. Use a self-join to display each employee's
+-- first and last name beside their manager's first and last name.
+SELECT
+    e.employeeNumber,
+    e.lastName AS employee_lastname,
+    e.firstName AS employee_firstname,
+    m.lastName AS manager_lastname,
+    m.firstName AS manager_firstname
+FROM employees e
+LEFT JOIN employees m
+    ON e.reportsTo = m.employeeNumber
+ORDER BY e.reportsTo;
+
+-- Query 11
+-- Question: The marketing team wants to run a joint local promotion or
+-- referral test. They want a report showing pairs of different customers
+-- (customerNumber and customerName) who live in the exact same city.
+-- Use a self-join on customers to pair up customers who share a city,
+-- without pairing a customer with themselves or listing reverse duplicates.
+SELECT
+    c1.customerNumber AS customer_a_id,
+    c1.customerName AS customer_a_name,
+    c2.customerNumber AS customer_b_id,
+    c2.customerName AS customer_b_name,
+    c1.city
+FROM customers c1
+JOIN customers c2
+    ON c1.city = c2.city
+    AND c1.customerNumber < c2.customerNumber
+ORDER BY c1.city, c1.customerNumber, c2.customerNumber;
