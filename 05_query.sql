@@ -4,19 +4,24 @@
 --  quantity ordered, ranked so we can isolate the #1 product in every category?
 
 
-
-
-
 with cte1 as (
     select productname,
         productline,
-        sum(quantityordered) over(partition by productline) total_quantity_ordered,
-        row_number() over(partition by productline) rank_num
+        sum(quantityordered) total_quantity
     from orderdetails
         JOIN products using (productcode)
+    group by productname,
+        productline
+),
+ranked_product as (
+    select *,
+        ROW_NUMBER() OVER(
+            PARTITION BY productLine
+            ORDER BY total_quantity DESC
+        ) rank_num
+    from cte1
 )
-select productline,
-    productname,
-    total_quantity_ordered
-from cte1
+select *
+from ranked_product
 where rank_num = 1
+order by total_quantity desc
