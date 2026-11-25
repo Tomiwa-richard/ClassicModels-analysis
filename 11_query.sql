@@ -15,5 +15,5 @@ SELECT c1.customerNumber AS customer_a_id,
     c2.customerName AS customer_b_name,
     c1.city
 from customers c1
-    left JOIN customers c2 ON c1.city = c2.city
+    JOIN customers c2 ON c1.city = c2.city
     and c1.customerNumber < c2.customerNumber
