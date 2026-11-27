@@ -215,3 +215,114 @@ JOIN customers c2
     ON c1.city = c2.city
     AND c1.customerNumber < c2.customerNumber
 ORDER BY c1.city, c1.customerNumber, c2.customerNumber;
+
+-- Query 12
+-- Question: The retention team wants to analyze customer cohorts. Find each
+-- customer's first order month and compare it with every month they place
+-- orders. Return the cohort month and the number of distinct active
+-- customers in months 0 through 3 after their first order.
+WITH customer_cohorts AS (
+    SELECT
+        customerNumber,
+        DATE_FORMAT(MIN(orderDate), '%Y-%m-01') AS cohort_month
+    FROM orders
+    GROUP BY customerNumber
+),
+customer_activities AS (
+    SELECT
+        o.customerNumber,
+        c.cohort_month,
+        DATE_FORMAT(o.orderDate, '%Y-%m-01') AS activity_month,
+        TIMESTAMPDIFF(
+            MONTH,
+            c.cohort_month,
+            DATE_FORMAT(o.orderDate, '%Y-%m-01')
+        ) AS cohort_index
+    FROM orders o
+    JOIN customer_cohorts c
+        ON o.customerNumber = c.customerNumber
+)
+SELECT
+    cohort_month,
+    COUNT(DISTINCT CASE WHEN cohort_index = 0 THEN customerNumber END) AS month_0,
+    COUNT(DISTINCT CASE WHEN cohort_index = 1 THEN customerNumber END) AS month_1,
+    COUNT(DISTINCT CASE WHEN cohort_index = 2 THEN customerNumber END) AS month_2,
+    COUNT(DISTINCT CASE WHEN cohort_index = 3 THEN customerNumber END) AS month_3
+FROM customer_activities
+GROUP BY cohort_month
+ORDER BY cohort_month;
+
+-- Query 13
+-- Question: Using the ClassicModels sales data, calculate an RFM (recency,
+-- frequency, and monetary) score for each customer. Use their latest order
+-- date, number of distinct orders, and total order value, then divide each
+-- RFM measure into five score groups with NTILE(5). Combine the three scores
+-- into an rfm_cell and classify each customer as a Champion, Loyal Customer,
+-- New Customer, At-Risk customer, or General / Hibernating customer.
+WITH rfm_raw AS (
+    SELECT
+        customerNumber,
+        MAX(orderDate) AS recency,
+        COUNT(DISTINCT orderNumber) AS frequency,
+        SUM(quantityOrdered * priceEach) AS monetary
+    FROM orders
+    JOIN orderdetails USING (orderNumber)
+    GROUP BY customerNumber
+),
+rfm_scores AS (
+    SELECT
+        customerNumber,
+        NTILE(5) OVER (ORDER BY recency DESC) AS r_score,
+        NTILE(5) OVER (ORDER BY frequency) AS f_score,
+        NTILE(5) OVER (ORDER BY monetary) AS m_score
+    FROM rfm_raw
+)
+SELECT
+    customerNumber,
+    CONCAT(r_score, f_score, m_score) AS rfm_cell,
+    CASE
+        WHEN r_score >= 4 AND f_score >= 4 AND m_score >= 4 THEN 'Champions'
+        WHEN r_score >= 3 AND f_score >= 3 THEN 'Loyal Customers'
+        WHEN r_score >= 4 AND f_score <= 2 THEN 'New Customers'
+        WHEN r_score <= 2 AND f_score >= 3 THEN 'At-Risk'
+        ELSE 'General / Hibernating'
+    END AS customer_segment
+FROM rfm_scores;
+
+-- Query 14
+-- Question: The finance team wants to segment customers based on their
+-- payment behavior. For each customer, calculate a 4-point RFM profile using
+-- the latest payment date (recency), number of payments (frequency), and
+-- total amount paid (monetary). Use NTILE(4) to assign the R, F, and M
+-- scores, combine them into an rfm_cells value, and classify each customer
+-- as VIP Payers, Reliable Payers, Slowing Down, or Low Priority.
+WITH rfm_raw AS (
+    SELECT
+        customerNumber,
+        MAX(paymentDate) AS recency,
+        COUNT(checkNumber) AS frequency,
+        SUM(amount) AS monetary
+    FROM payments
+    GROUP BY customerNumber
+),
+rfm_scores AS (
+    SELECT
+        customernumber,
+        customername,
+        NTILE(4) OVER (ORDER BY recency DESC) AS r_score,
+        NTILE(4) OVER (ORDER BY frequency) AS f_score,
+        NTILE(4) OVER (ORDER BY monetary) AS m_score
+    FROM rfm_raw
+    JOIN customers USING (customerNumber)
+)
+SELECT
+    customerNumber,
+    customerName,
+    CONCAT(r_score, f_score, m_score) AS rfm_cells,
+    CASE
+        WHEN r_score = 4 AND f_score = 4 AND m_score = 4 THEN 'VIP Payers'
+        WHEN r_score >= 3 AND f_score >= 3 AND m_score >= 3 THEN 'Reliable Payers'
+        WHEN r_score <= 2 AND f_score >= 3 THEN 'Slowing Down'
+        ELSE 'Low Priority'
+    END AS payer_tier
+FROM rfm_scores;
