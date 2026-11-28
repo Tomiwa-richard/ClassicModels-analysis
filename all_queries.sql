@@ -326,3 +326,24 @@ SELECT
         ELSE 'Low Priority'
     END AS payer_tier
 FROM rfm_scores;
+
+    -- Query 15
+    -- Question: The sales and finance teams want an overview of customer
+    -- engagement. Write a query to compare the total number of customers with
+    -- the number of customers who have placed orders and the number who have
+    -- made payments. Calculate the percentage of customers who have placed an
+    -- order and count the customers with an order status of "Shipped".
+    SELECT
+        COUNT(DISTINCT c.customerNumber) AS total_customers,
+        COUNT(DISTINCT o.customerNumber) AS ordered_customers,
+        COUNT(DISTINCT p.customerNumber) AS total_payments,
+        ROUND(
+            COUNT(DISTINCT o.customerNumber) * 100.0 / COUNT(DISTINCT c.customerNumber),
+            1
+        ) AS ordered_customer_percentage,
+        COUNT(DISTINCT CASE
+            WHEN o.status = 'Shipped' THEN o.customerNumber
+        END) AS shipped_customer
+    FROM customers c
+    LEFT JOIN orders o ON c.customerNumber = o.customerNumber
+    LEFT JOIN payments p ON c.customerNumber = p.customerNumber;
