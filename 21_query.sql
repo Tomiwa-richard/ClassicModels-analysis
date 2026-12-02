@@ -5,6 +5,7 @@
  total LTV, payment count, and average payment amount, ordered from highest
  to lowest LTV.
 */
+with customer_ltv as (
 SELECT c.customerNumber,
     c.customerName,
     SUM(p.amount) AS total_ltv,
@@ -14,4 +15,17 @@ FROM customers c
     JOIN payments p ON c.customerNumber = p.customerNumber
 GROUP BY c.customerNumber,
     c.customerName
+ORDER BY total_ltv DESC
+)
+SELECT 
+    customerName,
+    total_ltv,
+    total_payments_made,
+    avg_payment_amount,
+    CASE 
+        WHEN total_ltv >= 100000 THEN 'Platinum (High Value)'
+        WHEN total_ltv >= 50000 THEN 'Gold (Mid Value)'
+        ELSE 'Standard (Low Value)'
+    END AS ltv_tier
+FROM customer_ltv
 ORDER BY total_ltv DESC;
